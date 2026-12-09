@@ -1,0 +1,90 @@
+{
+  "model": "XGBoost",
+  "model_file": "xgboost_pd.json",
+  "library_version": "3.4.1",
+  "created": "2026-12-10",
+  "target": "default = 1: không thanh toán tối thiểu ở kỳ tháng 10/2005; output = PD (xác suất default)",
+  "features": [
+    "pay_1",
+    "avg_repayment_status",
+    "delay_count",
+    "max_repayment_status",
+    "consecutive_delay_count",
+    "recent_delay_flag",
+    "repayment_instability",
+    "pay_3",
+    "pay_2",
+    "limit_bal",
+    "n_revolving",
+    "recent_payment_behavior",
+    "pay_5",
+    "pay_4",
+    "payment_consistency",
+    "pay_6",
+    "pay_amt2",
+    "pay_amt3",
+    "severe_delay_flag",
+    "bill_to_limit_ratio",
+    "avg_payment",
+    "pay_amt1",
+    "max_payment",
+    "payment_trend",
+    "payment_to_bill_ratio",
+    "education",
+    "marriage"
+  ],
+  "categorical": {
+    "education": [
+      "graduate_school",
+      "high_school",
+      "others",
+      "university",
+      "unknown"
+    ],
+    "marriage": [
+      "married",
+      "others",
+      "single",
+      "unknown"
+    ]
+  },
+  "params": {
+    "max_depth": 4,
+    "min_child_weight": 10,
+    "subsample": 0.7,
+    "colsample_bytree": 0.6,
+    "reg_lambda": 0.1,
+    "reg_alpha": 1,
+    "gamma": 1,
+    "n_estimators": 223,
+    "learning_rate": 0.03
+  },
+  "calibration": null,
+  "decision": {
+    "threshold": 0.14,
+    "rule": "PD >= threshold -> từ chối / can thiệp",
+    "cost_ratio_fn_fp": [
+      5,
+      1
+    ],
+    "note": "Tỷ lệ chi phí là giả định; cần thay bằng số liệu thật"
+  },
+  "training_data": {
+    "file": "data/processed/credit_features.csv",
+    "sha256": "8f4f5b0955e43751be1e5cd55557b865ec84882e68e4bafd4de30b54f9ddc5fc",
+    "n_train": 24000,
+    "default_rate_train": 0.2212
+  },
+  "test_metrics": {
+    "AUC": 0.7793,
+    "Gini": 0.5586,
+    "KS": 0.4303,
+    "PR-AUC": 0.5621,
+    "Brier": 0.1346,
+    "Log loss": 0.429
+  },
+  "fairness_notes": [
+    "Sex (không phải feature): tỷ số tỷ lệ duyệt 0.92; chênh FPR nam - nữ +0.034",
+    "Age (không phải feature): xem bảng fairness theo nhóm tuổi trong model_evaluation.ipynb trước khi triển khai"
+  ]
+}

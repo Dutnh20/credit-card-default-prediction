@@ -1,0 +1,10 @@
+# Pinned: pandas 3.1.2 DLLs are blocked by Windows Application Control on this machine; 3.0.6 loads.
+pandas==3.0.6
+numpy==2.5.4
+xlrd==2.0.2
+ipykernel==7.4.0
+matplotlib==3.11.2
+scipy==1.18.1
+scikit-learn==1.9.1
+xgboost==3.4.1
+lightgbm==4.7.0
