@@ -16,5 +16,37 @@ services:
       timeout: 3s
       retries: 10
 
+  seed:
+    build: .
+    image: credit-app
+    command: python api/seed.py
+    environment: &dburls
+      DATABASE_URL: postgresql+psycopg://credit:credit@db:5432/credit
+      READONLY_DATABASE_URL: postgresql+psycopg://credit_reader:reader@db:5432/credit
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    image: credit-app
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    env_file: .env
+    environment: *dburls
+    ports:
+      - "8000:8000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+  dashboard:
+    build: .
+    image: credit-app
+    command: streamlit run dashboard/app.py --server.address 0.0.0.0 --server.port 8501
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+
 volumes:
   pgdata:

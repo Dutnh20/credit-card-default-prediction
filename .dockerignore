@@ -1,0 +1,9 @@
+.venv
+.git
+models/candidates
+notebooks
+.env
+.claude
+__pycache__
+.ipynb_checkpoints
+.superpowers
