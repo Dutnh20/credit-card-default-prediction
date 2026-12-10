@@ -1,0 +1,13 @@
+question,expected_source
+Khách trễ hạn nhiều tháng liên tiếp thì ngân hàng nên xử lý ra sao?,chinh_sach_hang_rui_ro.md
+Khách có xác suất vỡ nợ khoảng 0.2 thì nằm ở nhóm nào?,chinh_sach_hang_rui_ro.md
+Vì sao chọn mức 0.14 để quyết định từ chối hay can thiệp?,chinh_sach_hang_rui_ro.md
+Mô hình dự đoán có chính xác không và đạt điểm AUC bao nhiêu?,the_mo_hinh.md
+Những biến đầu vào nào được đưa vào mô hình dự báo?,the_mo_hinh.md
+Mô hình có đối xử công bằng giữa nam và nữ không?,the_mo_hinh.md
+Tổn thất kỳ vọng được tính bằng công thức nào?,thuat_ngu_rui_ro_tin_dung.md
+Chỉ số KS dùng để đo điều gì?,thuat_ngu_rui_ro_tin_dung.md
+Giá trị -2 trong cột trạng thái trả nợ nghĩa là gì?,tu_dien_du_lieu.md
+Bộ dữ liệu gốc được lấy từ đâu và ai là tác giả?,tu_dien_du_lieu.md
+Lãi suất thẻ tín dụng hôm nay là bao nhiêu?,
+Hướng dẫn nấu phở bò ngon tại nhà,

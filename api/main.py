@@ -8,6 +8,7 @@ sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)   # src/data/load_data tìm thư mục gốc từ thư mục đang chạy
 
 from fastapi import FastAPI, HTTPException  # noqa: E402
+from pydantic import BaseModel, Field  # noqa: E402
 
 from api.nbload import load_src  # noqa: E402
 
@@ -16,6 +17,10 @@ CustomerInput, ScoreResult = S["CustomerInput"], S["ScoreResult"]
 engine = S["get_engine"]()   # DATABASE_URL đọc lúc nạp module
 llm_client = S["get_llm_client"]()   # None nếu LLM_DISABLED=1 hoặc thiếu credentials
 app = FastAPI(title="Credit risk scoring API")
+
+
+class AskInput(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
 
 
 def _or_404(fn, *args):
@@ -56,3 +61,8 @@ def get_prediction(prediction_id: int):
 @app.post("/predictions/{prediction_id}/explain")
 def post_explain(prediction_id: int):
     return _or_404(S["explain_prediction"], prediction_id, llm_client)
+
+
+@app.post("/kb/ask")
+def post_kb_ask(body: AskInput):
+    return S["answer_question"](engine, body.question, llm_client)
