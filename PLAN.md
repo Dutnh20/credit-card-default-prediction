@@ -13,38 +13,47 @@
 ## 2. Luồng dữ liệu
 
 ```
-data/default of credit card clients.xls
-  └─ notebook/data_preparation.ipynb            làm sạch → df, X, y (trong bộ nhớ)
-       ├─ notebook/exploratory_data_analysis_and_processing.ipynb   EDA + câu hỏi nghiệp vụ
-       └─ notebook/feature_engineering.ipynb    kiểm tra dữ liệu, split, tạo & kiểm định feature
-            └─ data/processed/credit_features.csv   (feature + cột split)
-               data/processed/feature_sets.csv      (feature ứng viên)
-                 └─ notebook/model.ipynb            thống kê, feature selection
-                      └─ data/processed/feature_selection.csv
-                         data/processed/final_feature_sets.csv   (gbm: 27, logreg: 12)
-                           └─ notebook/model_evaluation.ipynb   modeling, evaluation, SHAP
-                                └─ models/xgboost_pd.json        (mô hình champion)
-                                   models/model_metadata.json    (feature, category, ngưỡng, metric)
+data/raw/default_of_credit_card_clients.xls
+  ├─ 01_business_understanding, 02_data_understanding (+ sql/01), 03_data_cleaning
+  ├─ 04_eda (+ sql/02, sql/03)                    clean(load_raw()) trong bộ nhớ
+  └─ 05_feature_engineering                       clean → build_features → split
+       └─ data/processed/credit_features.csv, feature_sets.csv
+            └─ 06_statistical_analysis           thống kê, feature selection
+                 └─ data/processed/feature_selection.csv, final_feature_sets.csv (gbm: 27, logreg: 12)
+                      └─ 07_baseline_model        OOF baseline + LR → oof_predictions.csv, oof_fold_auc.csv
+                           └─ 08_model_training   tuning, champion, calibration, ngưỡng, ranh giới hạng (OOF train)
+                                └─ models/candidates/ (4 mô hình .joblib + decisions.json)
+                                     └─ 09_model_evaluation   test MỘT LẦN, fairness
+                                          ├─ models/best_model/ (xgboost_pd.json + model_metadata.json)
+                                          ├─ reports/model_comparison.csv, fairness.csv
+                                          └─ data/processed/test_predictions.csv
+                                               ├─ 10_shap_analysis
+                                               ├─ 11_risk_segmentation (+ sql/04) → reports/risk_analysis.csv
+                                               └─ 12_business_recommendations → reports/final_report.pdf
+dashboard/app.py: src/* + models/best_model/ + reports/
 ```
 
-Thứ tự chạy là **data_preparation → feature_engineering → model → model_evaluation**.
-- EDA và feature_engineering tự gọi `data_preparation` qua `%run`.
-- `model.ipynb` và `model_evaluation.ipynb` chỉ đọc file CSV trong `data/processed/`, không chạy lại các notebook trước.
+- Chạy theo thứ tự **01 → 12**. Mỗi notebook chỉ đọc file do notebook trước tạo ra, không `%run` notebook phân tích khác.
+- Code dùng chung nằm trong `src/*.ipynb` (chỉ định nghĩa, không chạy phân tích), được nạp bằng `%run ../src/....ipynb`. Dashboard nạp cùng các notebook này bằng cách chạy các ô code.
+- `tests/test_features` kiểm tra `build_features()` tái tạo đúng `credit_features.csv` đã lưu.
 
 ## 3. Các giai đoạn
 
 | # | Giai đoạn | Notebook | Input → Output | Việc chính | Trạng thái |
 |---|---|---|---|---|---|
 | 0 | Môi trường | – | `requirements.txt` → `.venv` | Pin pandas 3.0.6 (bản 3.1.2 bị Windows Application Control chặn DLL) | ✅ |
-| 1 | Làm sạch | data_preparation | xls → `df`, `X`, `y` | Bỏ dòng header lặp, chuẩn hóa tên cột (`PAY_0` → `pay_1`), đưa ID làm index, chuyển kiểu dữ liệu, kiểm tra category, giá trị bất thường, outlier (IQR), xử lý mã đặc biệt | ✅ |
-| 2 | EDA | exploratory_… | `df` → biểu đồ, câu trả lời | Demographics, hạn mức, lịch sử trả nợ, dư nợ/thanh toán, correlation; 10 câu hỏi nghiệp vụ | ✅ |
-| 3 | Feature engineering | feature_engineering | `df` → `credit_features.csv`, `feature_sets.csv` | Kiểm tra dữ liệu thật (thứ tự thời gian, căn PAY_AMT_i ↔ BILL_AMT_{i+1}), split, 29 feature, kiểm định (trùng, Spearman, VIF, IV, leakage, fairness) | ✅ |
-| 4 | Phân tích thống kê | model | CSV → bảng, biểu đồ | Thống kê mô tả, phân phối, Chi-square, Mann-Whitney, Welch t-test, correlation, hiệu chỉnh BH, CI 95%, bảng yếu tố rủi ro | ✅ |
-| 5 | Feature selection | model | CSV → `final_feature_sets.csv` | Correlation, VIF, MI, hệ số LR (độ ổn định dấu qua 5 fold), RF permutation importance, tiêu chí nghiệp vụ | ✅ |
-| 6 | Modeling | model_evaluation | `credit_features.csv`, `final_feature_sets.csv` → mô hình | Baseline (`pay_1`), Logistic Regression (bộ `logreg`), **XGBoost** và **LightGBM** (bộ `gbm`); tuning bằng CV trên train; calibration; chọn ngưỡng theo chi phí | ✅ |
-| 7 | Evaluation & fairness | model_evaluation | mô hình → bảng, biểu đồ | Đánh giá test **1 lần** (CI bootstrap), quyết định tại ngưỡng, decile, fairness theo SEX và nhóm tuổi | ✅ |
-| 8 | Giải thích & báo cáo | model_evaluation | mô hình → kết luận | SHAP toàn cục và cục bộ, permutation importance, khuyến nghị nghiệp vụ | ✅ |
-| 9 | Lưu mô hình | model_evaluation | mô hình → `models/` | File mô hình + metadata; hàm `score()` mẫu; kiểm tra tải lại khớp 100% | ✅ |
+| 1 | Làm sạch | 02_data_understanding, 03_data_cleaning | xls → `df` | Kiểm tra schema thật (thứ tự thời gian, căn PAY_AMT_i ↔ BILL_AMT_{i+1}, mã PAY); bỏ dòng header lặp, chuẩn hóa tên cột (`PAY_0` → `pay_1`), ID làm index, kiểm tra category, xử lý mã đặc biệt. Hàm: `src/data/preprocessing.clean()` | ✅ |
+| 2 | EDA | 04_eda | `df` → biểu đồ, câu trả lời | Demographics, hạn mức, lịch sử trả nợ, dư nợ/thanh toán, correlation; 10 câu hỏi nghiệp vụ; đối chiếu bằng `sql/02`, `sql/03` | ✅ |
+| 3 | Feature engineering | 05_feature_engineering | `df` → `credit_features.csv`, `feature_sets.csv` | Split, 34 feature mới (`src/features/feature_engineering.build_features()`), kiểm định (trùng, Spearman, VIF, IV, leakage, fairness) | ✅ |
+| 4 | Phân tích thống kê | 06_statistical_analysis | CSV → bảng, biểu đồ | Thống kê mô tả, phân phối, Chi-square, Mann-Whitney, Welch t-test, correlation, hiệu chỉnh BH, CI 95%, bảng yếu tố rủi ro | ✅ |
+| 5 | Feature selection | 06_statistical_analysis | CSV → `final_feature_sets.csv` | Correlation, VIF, MI, hệ số LR (độ ổn định dấu qua 5 fold), RF permutation importance, tiêu chí nghiệp vụ | ✅ |
+| 6 | Modeling | 07_baseline_model, 08_model_training | CSV → `models/candidates/` | Baseline (`pay_1`), Logistic Regression (bộ `logreg`), **XGBoost** và **LightGBM** (bộ `gbm`); tuning bằng CV trên train; calibration; chọn ngưỡng theo chi phí; ranh giới hạng rủi ro | ✅ |
+| 7 | Evaluation & fairness | 09_model_evaluation | mô hình → bảng, biểu đồ | Đánh giá test **1 lần** (CI bootstrap), quyết định tại ngưỡng, fairness theo SEX và nhóm tuổi | ✅ |
+| 8 | Giải thích | 10_shap_analysis | mô hình → kết luận | SHAP toàn cục và cục bộ, permutation importance, lý do rủi ro theo nhóm feature | ✅ |
+| 9 | Lưu mô hình | 09_model_evaluation | mô hình → `models/best_model/` | File mô hình + metadata; `src/models/predict.score()`; kiểm tra tải lại khớp 100% | ✅ |
+| 10 | Phân hạng rủi ro | 11_risk_segmentation | PD test → `reports/risk_analysis.csv` | Decile, 4 hạng rủi ro (ranh giới chốt trên OOF train), dư nợ và tổn thất kỳ vọng theo hạng (`sql/04`) | ✅ |
+| 11 | Khuyến nghị & báo cáo | 12_business_recommendations | reports → `final_report.pdf` | Hành động theo hạng, lý do rủi ro chính theo hạng, kết luận | ✅ |
+| 12 | Dashboard | `dashboard/app.py` | `src/`, `models/best_model/`, `reports/` | Chấm điểm một khách (PD, quyết định, hạng, lý do), tổng quan mô hình | ✅ |
 
 ## 4. Quy tắc bắt buộc
 
@@ -66,12 +75,14 @@ Thứ tự chạy là **data_preparation → feature_engineering → model → m
 | Vấn đề | Quyết định | Lý do |
 |---|---|---|
 | EDUCATION 0/5/6, MARRIAGE 0 | Gộp thành `unknown`, không xóa dòng | Các mã này không có trong định nghĩa UCI nhưng chiếm số lượng đáng kể; xóa đi sẽ làm lệch mẫu |
-| EDA chạy trên toàn bộ 30.000 khách (gồm cả test) | Giữ nguyên | EDA chỉ mô tả, không fit tham số. Các ngưỡng feature lấy từ EDA (utilization ≥ 0,8, severe delay ≥ 3) đã được kiểm lại trên train ở feature_engineering |
+| EDA chạy trên toàn bộ 30.000 khách (gồm cả test) | Giữ nguyên | EDA chỉ mô tả, không fit tham số. Các ngưỡng feature lấy từ EDA (utilization ≥ 0,8, severe delay ≥ 3) đã được kiểm lại trên train ở `05_feature_engineering` |
 | 35 dòng trùng (khi bỏ ID) | Giữ | Phần lớn là khách không hoạt động (bill = pay = 0). 21 nhóm trùng có nhãn khác nhau, tức là các khách hàng khác nhau thật. 15 nhóm nằm ở cả train lẫn test, ảnh hưởng dưới 0,1% |
-| `X` trong data_preparation còn cột `sex` | Không dùng `X` để train | Bước modeling lấy danh sách cột từ `final_feature_sets.csv`, file này đã loại `sex` |
-| Split train/test | Stratified 80/20, seed 42, tạo một lần ở feature_engineering và lưu vào cột `split` | Các notebook sau dùng đúng split này; tỷ lệ default ở train và test đều là 22,12% |
-| `final_feature_sets.csv` tách riêng khỏi `feature_sets.csv` | Không ghi đè | Chạy lại feature_engineering sẽ không xóa kết quả selection |
-| Mô hình nằm ở notebook riêng `model_evaluation.ipynb` | Tách khỏi `model.ipynb` | `model.ipynb` chỉ còn thống kê và feature selection; phần modeling đọc kết quả của nó từ `final_feature_sets.csv` |
+| `df` sau làm sạch còn cột `sex` | Không dùng `df` trực tiếp để train | Bước modeling lấy danh sách cột từ `final_feature_sets.csv`, file này đã loại `sex` |
+| Split train/test | Stratified 80/20, seed 42 (`split_train_test()`), tạo một lần ở 05 và lưu vào cột `split` | Các notebook sau dùng đúng split này; tỷ lệ default ở train và test đều là 22,12% |
+| `final_feature_sets.csv` tách riêng khỏi `feature_sets.csv` | Không ghi đè | Chạy lại 05 sẽ không xóa kết quả selection |
+| Tách modeling thành 07 → 09 | Truyền trạng thái qua file (`oof_predictions.csv`, `models/candidates/`) | 07–08 không đọc test; mọi quyết định nằm trong `decisions.json` trước khi 09 mở test. Thứ tự dùng bộ sinh số ngẫu nhiên giữ nguyên (random search: XGBoost rồi LightGBM; bootstrap: AUC rồi chênh lệch theo giới), nên kết quả trùng với bản một notebook trước đây |
+| 4 hạng rủi ro | Ranh giới = [phân vị 30% PD OOF, ngưỡng quyết định, phân vị 80% PD OOF] | Hạng gắn với quyết định duyệt / can thiệp và chốt trên train, áp nguyên lên test và khách mới |
+| `src/`, `tests/` ở dạng notebook | Notebook chỉ chứa định nghĩa, nạp bằng `%run`; dashboard chạy các ô code | Theo yêu cầu dự án: mọi file code là `.ipynb` (riêng `dashboard/app.py` là `.py` vì Streamlit yêu cầu) |
 | Mất cân bằng lớp (22% default) | Không dùng class weight hay SMOTE | Giữ xác suất đúng thang PD; xử lý bằng cách chọn ngưỡng |
 | Tỷ lệ chi phí FN : FP | Giả định 5 : 1, kèm bảng độ nhạy cho 2, 3, 5, 10 | Dataset không có số liệu thu hồi nợ hay lợi nhuận; **cần thay bằng số thật của ngân hàng** |
 
@@ -88,15 +99,17 @@ Thứ tự chạy là **data_preparation → feature_engineering → model → m
 | `model_evaluation.ipynb`: test có bị dùng trước khi chốt quyết định không (kiểm tra mã, 08/12/2026) | ✅ Không. Trước mục 7, test chỉ được dùng để dựng ma trận đầu vào. Mọi lệnh `.fit` (mô hình, scaler, encoder, isotonic) chỉ dùng train hoặc fold của train. `sex` chỉ xuất hiện trong phần fairness, và có `assert` chặn `sex` khỏi danh sách feature |
 | `model_evaluation.ipynb` chạy hết, không lỗi (10/12/2026) | ✅ 550 giây. Đã tạo `models/xgboost_pd.json` và `models/model_metadata.json`; `assert` tải lại khớp 100% trên 6.000 khách test. Số liệu trong phần nhận xét khớp với output |
 
-**Kết luận:** luồng đúng thứ tự và không có leakage. Giai đoạn 0–9 đã hoàn tất. Champion là XGBoost: AUC test 0,779 (CI [0,765; 0,796]), ngưỡng 0,14, không dùng calibration.
+| Tái cấu trúc sang `notebooks/01–12` + `src/` + `tests/` + `sql/` + `dashboard/` (10/12/2026) | ✅ 2 notebook test đạt; 12 notebook chạy hết, không lỗi (08 mất 573 giây). `credit_features.csv`, `feature_sets.csv`, `feature_selection.csv`, `final_feature_sets.csv` tạo lại giống hệt từng byte; `best_model/xgboost_pd.json` giống hệt mô hình cũ; mọi metric test trùng bản trước. Kết quả SQL khớp pandas. Dashboard qua smoke test (`streamlit.testing`), PD của khách test khớp `test_predictions.csv` |
 
-## 7. Giai đoạn 6–8: `notebook/model_evaluation.ipynb`
+**Kết luận:** luồng đúng thứ tự và không có leakage. Giai đoạn 0–12 đã hoàn tất. Champion là XGBoost: AUC test 0,779 (CI [0,765; 0,796]), ngưỡng 0,14, không dùng calibration.
 
-Số mục trong notebook khớp với số giai đoạn ở bảng mục 3.
+## 7. Giai đoạn 6–9: notebooks `07` → `10`
+
+Trước đây bốn giai đoạn này nằm chung trong một notebook (`model_evaluation.ipynb`); nay tách thành `07_baseline_model`, `08_model_training` (giai đoạn 6), `09_model_evaluation` (7 và 9) và `10_shap_analysis` (8).
 
 **Nguyên tắc chung:**
-- Mọi quyết định (chọn champion, có calibration hay không, ngưỡng) được chốt trên **dự đoán out-of-fold (OOF) của train**.
-- Tập test chỉ được mở ở mục 7 của notebook, sau khi mọi quyết định đã chốt.
+- Mọi quyết định (chọn champion, có calibration hay không, ngưỡng, ranh giới hạng) được chốt trên **dự đoán out-of-fold (OOF) của train** ở `08` và lưu trong `models/candidates/decisions.json`.
+- Tập test chỉ được mở ở `09`, sau khi mọi quyết định đã chốt.
 - Số liệu test không được dùng để quay lại đổi lựa chọn.
 
 ### 6. Modeling
@@ -119,8 +132,11 @@ Số mục trong notebook khớp với số giai đoạn ở bảng mục 3.
 5. **Calibration:** chỉ thêm isotonic calibration cho champion khi ECE > 0,02 **và** isotonic làm giảm Brier. Brier của isotonic được đo bằng cross-validation trên OOF.
 6. **Chọn ngưỡng:** chọn ngưỡng cho chi phí trung bình thấp nhất trên PD OOF, với giả định FN : FP = 5 : 1. Kèm bảng độ nhạy cho các tỷ lệ 2, 3, 5, 10 và biểu đồ chi phí theo ngưỡng.
 
-### 7. Evaluation (test, một lần)
-1. Fit lại 4 mô hình trên toàn bộ train rồi dự đoán test.
+7. **Ranh giới hạng rủi ro:** [phân vị 30% PD OOF, ngưỡng, phân vị 80% PD OOF] (`src/risk/segmentation`).
+8. Fit lại 4 mô hình trên toàn bộ train, lưu vào `models/candidates/`.
+
+### 7. Evaluation (test, một lần, `09`)
+1. Nạp 4 mô hình từ `models/candidates/` rồi dự đoán test.
 2. **Bảng metric:**
    - AUC kèm CI 95% bootstrap, Gini, KS, PR-AUC, Brier, log loss.
    - Chênh lệch giữa AUC OOF và AUC test, để kiểm tra overfit.
@@ -129,31 +145,31 @@ Số mục trong notebook khớp với số giai đoạn ở bảng mục 3.
 3. **Tại ngưỡng đã chọn:**
    - Tỷ lệ từ chối, recall, precision, FPR, chi phí so với "duyệt tất cả"; so sánh OOF (kỳ vọng) với test.
    - Confusion matrix.
-4. **Decile rủi ro:** default rate, PD trung bình, % default bắt được tích lũy và lift theo 10 nhóm. Bảng này kiểm tra cả xếp hạng lẫn calibration trên test.
+4. **Decile rủi ro** (chuyển sang `11`): default rate, PD trung bình, % default bắt được tích lũy và lift theo 10 nhóm. Bảng này kiểm tra cả xếp hạng lẫn calibration trên test.
 5. **Fairness theo SEX** (không phải feature), tại ngưỡng đã chọn:
    - Quy tắc 4/5 cho tỷ lệ duyệt.
    - Chênh TPR, chênh FPR và chênh lệch calibration giữa hai giới, mỗi chỉ số có CI bootstrap.
    - Bảng tương tự theo nhóm tuổi, chỉ để theo dõi.
 
-### 8. Giải thích
+### 8. Giải thích (`10`)
 - **SHAP (TreeSHAP)** lấy trực tiếp từ thư viện: XGBoost dùng `pred_contribs`, LightGBM dùng `pred_contrib`. Không cần cài `shap`.
   - Notebook có `assert` kiểm tra tổng SHAP bằng đúng log-odds mà mô hình dự đoán.
   - SHAP được tính trên mô hình **trước calibration**.
 - **Toàn cục:** mean |SHAP| (top 15), so cùng permutation importance trên test. Chiều tác động của mỗi feature đo bằng Spearman giữa giá trị feature và SHAP. Dependence plot cho 2 feature quan trọng nhất.
 - **Cục bộ:** top 6 đóng góp cho 3 khách: PD cao nhất, sát ngưỡng, PD thấp nhất. Đây là cơ sở để nêu lý do từ chối cho khách.
+- **Theo nhóm:** SHAP được gộp thành 4 nhóm lý do (`src/risk/recommendations`): lịch sử trễ hạn, mức dùng hạn mức, hạn mức tín dụng, hành vi thanh toán. Lý do nêu cho khách và trên dashboard dùng nhóm, không dùng từng feature.
 
-### 9. Lưu mô hình để triển khai
-- **Mô hình:** lưu ở định dạng gốc của thư viện (`models/xgboost_pd.json`, hoặc `lightgbm_pd.txt` nếu champion là LightGBM). Đây là mô hình fit trên train và đã được đánh giá ở mục 7, không fit lại trên toàn bộ dữ liệu.
-- **`models/model_metadata.json`:**
+### 9. Lưu mô hình để triển khai (`09`)
+- **Mô hình:** lưu ở định dạng gốc của thư viện (`models/best_model/xgboost_pd.json`, hoặc `lightgbm_pd.txt` nếu champion là LightGBM). Đây là mô hình fit trên train và đã được đánh giá trên test, không fit lại trên toàn bộ dữ liệu.
+- **`models/best_model/model_metadata.json`:**
   - Thứ tự feature và danh mục category của `education` / `marriage`.
   - Calibration, nếu có.
-  - Ngưỡng và tỷ lệ chi phí giả định.
+  - Ngưỡng, tỷ lệ chi phí giả định và ranh giới hạng rủi ro.
   - Metric trên test.
   - SHA-256 của `credit_features.csv`, phiên bản thư viện, lưu ý fairness.
-- **Hàm `score(frame)`** trong notebook là mẫu code chấm điểm. Hàm chỉ đọc hai file trên, và báo lỗi nếu thiếu feature. Notebook có `assert` kiểm tra rằng PD và quyết định tải lại từ file khớp hoàn toàn với mục 7.
+- **`src/models/predict.score(frame, model_dir)`** chỉ đọc hai file trên và báo lỗi nếu thiếu feature; dashboard dùng đúng hàm này. `09` có `assert` kiểm tra rằng PD và quyết định tải lại từ file khớp hoàn toàn với mô hình trong notebook; `10` kiểm tra `shap_contributions()` khớp SHAP của mô hình.
 
 ### Chưa làm
-- Đóng gói `data_preparation` + `feature_engineering` thành module dùng chung. Hiện pipeline tạo feature chỉ nằm trong notebook, nên khi chấm điểm khách mới cần tính feature giống hệt lúc train.
 - Theo dõi độ ổn định của mô hình theo thời gian (PSI), vì dataset chỉ có một kỳ dữ liệu.
 
 ## 8. Cách chạy
@@ -164,8 +180,6 @@ pip install -r requirements.txt
 ```
 
 Sau đó mở trong VS Code hoặc Jupyter và chạy theo thứ tự:
-1. `notebook/feature_engineering.ipynb` (tự chạy `data_preparation`)
-2. `notebook/model.ipynb`
-3. `notebook/model_evaluation.ipynb` (tuning mất vài phút)
-
-`notebook/exploratory_data_analysis_and_processing.ipynb` chạy độc lập, không ảnh hưởng đến các file trong `data/processed/`.
+1. `tests/test_preprocessing.ipynb`, `tests/test_features.ipynb` (ô cuối in `OK - ...`).
+2. `notebooks/01` → `12` (`08` mất khoảng 9 phút).
+3. `streamlit run dashboard/app.py`.

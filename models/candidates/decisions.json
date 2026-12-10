@@ -1,0 +1,57 @@
+{
+  "champion": "XGBoost",
+  "calibration": null,
+  "threshold": 0.14,
+  "cost_ratio_fn_fp": [
+    5,
+    1
+  ],
+  "tier_cutoffs": [
+    0.09915244206786156,
+    0.14,
+    0.33765284419059755
+  ],
+  "params": {
+    "XGBoost": {
+      "max_depth": 4,
+      "min_child_weight": 10,
+      "subsample": 0.7,
+      "colsample_bytree": 0.6,
+      "reg_lambda": 0.1,
+      "reg_alpha": 1,
+      "gamma": 1,
+      "n_estimators": 223
+    },
+    "LightGBM": {
+      "num_leaves": 31,
+      "min_child_samples": 100,
+      "subsample": 0.6,
+      "colsample_bytree": 0.9,
+      "reg_lambda": 50,
+      "reg_alpha": 0.1,
+      "min_split_gain": 0.5,
+      "n_estimators": 222
+    }
+  },
+  "categorical": {
+    "education": [
+      "graduate_school",
+      "high_school",
+      "others",
+      "university",
+      "unknown"
+    ],
+    "marriage": [
+      "married",
+      "others",
+      "single",
+      "unknown"
+    ]
+  },
+  "oof_auc": {
+    "Baseline (pay_1)": 0.7097216583136082,
+    "Logistic Regression": 0.764723124142886,
+    "XGBoost": 0.7873917751049957,
+    "LightGBM": 0.7869526813620717
+  }
+}

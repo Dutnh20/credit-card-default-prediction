@@ -69,6 +69,14 @@
     ],
     "note": "Tỷ lệ chi phí là giả định; cần thay bằng số liệu thật"
   },
+  "risk_tiers": {
+    "cutoffs": [
+      0.09915244206786156,
+      0.14,
+      0.33765284419059755
+    ],
+    "rule": "hạng = số ranh giới <= PD (0..3); xem src/risk/segmentation"
+  },
   "training_data": {
     "file": "data/processed/credit_features.csv",
     "sha256": "8f4f5b0955e43751be1e5cd55557b865ec84882e68e4bafd4de30b54f9ddc5fc",
@@ -85,6 +93,6 @@
   },
   "fairness_notes": [
     "Sex (không phải feature): tỷ số tỷ lệ duyệt 0.92; chênh FPR nam - nữ +0.034",
-    "Age (không phải feature): xem bảng fairness theo nhóm tuổi trong model_evaluation.ipynb trước khi triển khai"
+    "Age (không phải feature): xem bảng fairness theo nhóm tuổi trong notebooks/09_model_evaluation.ipynb (reports/fairness.csv) trước khi triển khai"
   ]
 }
