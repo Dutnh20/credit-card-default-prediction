@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Thứ tự nạp; mỗi task thêm notebook của mình vào cuối danh sách.
 API_NOTEBOOKS = ["data/load_data", "data/preprocessing", "features/feature_engineering",
                  "models/predict", "risk/segmentation", "risk/recommendations", "db/database",
-                 "service/scoring", "llm/explainer", "rag/knowledge_base", "rag/assistant"]
+                 "service/scoring", "llm/explainer", "rag/knowledge_base", "rag/assistant", "agent/tools"]
 
 
 def load_src(names=API_NOTEBOOKS):
