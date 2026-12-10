@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)   # src/data/load_data tìm thư mục gốc từ thư mục đang chạy
 
+import anthropic  # noqa: E402
 from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 from api.nbload import load_src  # noqa: E402
@@ -21,13 +23,18 @@ llm_client = S["get_llm_client"]()   # None nếu LLM_DISABLED=1 hoặc thiếu 
 app = FastAPI(title="Credit risk scoring API")
 
 
+@app.exception_handler(anthropic.APIError)
+def claude_api_error(request, exc):
+    return JSONResponse(status_code=503, content={"detail": f"Claude API đang lỗi, thử lại sau. ({type(exc).__name__})"})
+
+
 class AskInput(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
 
 
 class Turn(BaseModel):
     role: Literal["user", "assistant"]
-    content: str
+    content: str = Field(max_length=8000)
 
 
 class ChatInput(BaseModel):
