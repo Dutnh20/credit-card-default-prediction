@@ -1,0 +1,52 @@
+"""API chấm điểm PD. Chạy từ thư mục gốc: uvicorn api.main:app"""
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)   # src/data/load_data tìm thư mục gốc từ thư mục đang chạy
+
+from fastapi import FastAPI, HTTPException  # noqa: E402
+
+from api.nbload import load_src  # noqa: E402
+
+S = load_src()
+CustomerInput, ScoreResult = S["CustomerInput"], S["ScoreResult"]
+engine = S["get_engine"]()   # DATABASE_URL đọc lúc nạp module
+app = FastAPI(title="Credit risk scoring API")
+
+
+def _or_404(fn, *args):
+    try:
+        return fn(engine, *args)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "model_version": S["model_version"]()}
+
+
+@app.get("/clients/{client_id}")
+def get_client(client_id: int):
+    df = S["read_clients"](engine, [client_id])
+    if df.empty:
+        raise HTTPException(404, f"Không có khách hàng {client_id}")
+    return {"id": client_id, **df.drop(columns=["sex", "default"]).iloc[0].astype(object).to_dict()}
+
+
+@app.post("/score", response_model=ScoreResult)
+def post_score(data: CustomerInput):
+    return S["score_input"](engine, data)
+
+
+@app.post("/clients/{client_id}/score", response_model=ScoreResult)
+def post_client_score(client_id: int):
+    return _or_404(S["score_client"], client_id)
+
+
+@app.get("/predictions/{prediction_id}")
+def get_prediction(prediction_id: int):
+    return _or_404(S["get_prediction"], prediction_id)

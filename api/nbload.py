@@ -6,7 +6,8 @@ import nbformat
 ROOT = Path(__file__).resolve().parents[1]
 # Thứ tự nạp; mỗi task thêm notebook của mình vào cuối danh sách.
 API_NOTEBOOKS = ["data/load_data", "data/preprocessing", "features/feature_engineering",
-                 "models/predict", "risk/segmentation", "risk/recommendations", "db/database"]
+                 "models/predict", "risk/segmentation", "risk/recommendations", "db/database",
+                 "service/scoring"]
 
 
 def load_src(names=API_NOTEBOOKS):
