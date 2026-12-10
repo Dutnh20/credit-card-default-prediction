@@ -2,6 +2,7 @@
 import os
 import sys
 from pathlib import Path
+from typing import Literal
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -15,12 +16,23 @@ from api.nbload import load_src  # noqa: E402
 S = load_src()
 CustomerInput, ScoreResult = S["CustomerInput"], S["ScoreResult"]
 engine = S["get_engine"]()   # DATABASE_URL đọc lúc nạp module
+reader_engine = S["get_engine"](S["READONLY_DATABASE_URL"])   # role chỉ đọc cho tool run_sql của agent
 llm_client = S["get_llm_client"]()   # None nếu LLM_DISABLED=1 hoặc thiếu credentials
 app = FastAPI(title="Credit risk scoring API")
 
 
 class AskInput(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
+
+
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatInput(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[Turn] = Field(default_factory=list, max_length=20)
 
 
 def _or_404(fn, *args):
@@ -66,3 +78,10 @@ def post_explain(prediction_id: int):
 @app.post("/kb/ask")
 def post_kb_ask(body: AskInput):
     return S["answer_question"](engine, body.question, llm_client)
+
+
+@app.post("/agent/chat")
+def post_agent_chat(body: ChatInput):
+    if llm_client is None:
+        raise HTTPException(503, detail="Agent cần Claude API (đặt ANTHROPIC_API_KEY).")
+    return S["run_agent"](engine, reader_engine, llm_client, body.message, [t.model_dump() for t in body.history])
