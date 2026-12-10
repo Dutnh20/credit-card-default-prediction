@@ -76,6 +76,66 @@ pip install -r requirements.txt
    - *Chấm điểm khách hàng:* nhập hồ sơ 6 tháng (hoặc chọn sẵn một khách trong tập test), xem PD, quyết định, hạng rủi ro, hành động khuyến nghị và lý do rủi ro theo nhóm.
    - *Tổng quan mô hình:* bảng so sánh mô hình, hạng rủi ro, fairness và các hình chính.
 
+## Hệ thống AI
+
+Dịch vụ chấm điểm, giải thích bằng LLM, hỏi đáp tài liệu (RAG) và agent, chạy trên mô hình PD ở trên.
+
+```
+Streamlit :8501 ──HTTP──> FastAPI :8000 ──> Postgres + pgvector :5433
+ (tab Trợ lý AI)            │   ├─ chấm điểm + SHAP (src/service)
+                            │   ├─ giải thích (src/llm)        ──> Claude API
+                            │   ├─ hỏi tài liệu (src/rag)      ──> Claude API + embedding
+                            │   └─ agent (src/agent): get_client, score_client, explain_prediction,
+                            │        search_knowledge, run_sql (role chỉ đọc)  ──> Claude API
+                            └─ ghi bảng clients, predictions, kb_chunks
+```
+
+**Chạy bằng Docker** (cổng: db 5433 vì Postgres trên máy đã dùng 5432, api 8000, dashboard 8501):
+
+```powershell
+copy .env.example .env      # bắt buộc với bản clone mới; .env không được commit
+docker compose up -d --build
+```
+
+Khóa Claude API đặt trong `.env` dòng `ANTHROPIC_API_KEY=`.
+
+**Chạy trên máy:**
+
+```powershell
+docker compose up -d db
+python api/seed.py
+uvicorn api.main:app --port 8000
+streamlit run dashboard/app.py
+```
+
+Đăng nhập trước, hoặc đặt khóa API: `ant auth login   # hoặc set ANTHROPIC_API_KEY`.
+
+Không có credentials: giải thích rơi về mẫu có sẵn (`source = template`), hỏi tài liệu trả trích đoạn không qua LLM, agent trả 503.
+
+| Endpoint | Chức năng |
+|---|---|
+| `GET /health` | Trạng thái và phiên bản mô hình |
+| `GET /clients/{id}` | Hồ sơ khách (không có giới tính, nhãn default) |
+| `POST /score` | Chấm điểm một hồ sơ 23 trường, lưu vào `predictions` |
+| `POST /clients/{id}/score` | Chấm điểm khách đã có trong DB |
+| `GET /predictions/{id}` | Đọc một kết quả chấm điểm |
+| `POST /predictions/{id}/explain` | Giải thích bằng LLM (`llm` / `template` / `cached`) |
+| `POST /kb/ask` | Hỏi tài liệu chính sách, có trích dẫn nguồn |
+| `POST /agent/chat` | Agent dùng công cụ; nhận `message` và `history` |
+
+**Kịch bản demo 3 bước** (dashboard http://localhost:8501):
+1. Tab *Chấm điểm khách hàng*, chọn khách 2, bấm **Giải thích bằng AI**.
+2. Tab *Trợ lý AI*, phần *Hỏi tài liệu*: "Chính sách cho khách hạng 3 là gì?".
+3. Cùng tab, phần *Agent*: "Khách 2 rủi ro thế nào, cần làm gì, theo tài liệu nào?". Mở expander để xem các công cụ agent đã gọi (cần Claude API).
+
+**Dữ liệu gửi sang Claude API:** feature đã tính, PD, hạng và đóng góp SHAP theo nhóm; không có tên và không có giới tính. Agent không đọc cột `sex` (role chỉ đọc không có quyền).
+
+**Chi phí và giới hạn:**
+- Mô hình mặc định `claude-opus-5-5` (đổi bằng `ANTHROPIC_MODEL`); mỗi lần giải thích, hỏi đáp hay lượt agent là một hoặc nhiều lần gọi trả phí.
+- Agent dừng sau số bước tối đa cố định; lịch sử tối đa 20 lượt, mỗi lượt tối đa 8000 ký tự, câu hỏi tối đa 2000 ký tự.
+- Lỗi Claude API trả 503; dashboard hiện cảnh báo, hai tab cũ vẫn chạy khi API tắt.
+- Chưa có xác thực; chỉ dùng cục bộ.
+
 ## Nguyên tắc
 
 - `ID` chỉ là index; `SEX` không dùng làm feature (chỉ để kiểm tra fairness).

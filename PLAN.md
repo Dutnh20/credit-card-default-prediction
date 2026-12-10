@@ -183,3 +183,7 @@ Sau đó mở trong VS Code hoặc Jupyter và chạy theo thứ tự:
 1. `tests/test_preprocessing.ipynb`, `tests/test_features.ipynb` (ô cuối in `OK - ...`).
 2. `notebooks/01` → `12` (`08` mất khoảng 9 phút).
 3. `streamlit run dashboard/app.py`.
+
+## 9. Giai đoạn 2–6: nền tảng AI
+
+PLAN này mô tả giai đoạn 1 (pipeline ML, notebooks 01–12). Giai đoạn 2–6 (FastAPI + PostgreSQL, giải thích bằng LLM, RAG, agent, Docker và demo) nằm ở [docs/superpowers/plans/2026-12-10-credit-risk-ai-platform.md](docs/superpowers/plans/2026-12-10-credit-risk-ai-platform.md). Cách chạy và kịch bản demo: mục "Hệ thống AI" trong [README.md](README.md).

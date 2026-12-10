@@ -9,12 +9,14 @@ nên dashboard chấm điểm đúng như notebook: clean() -> build_features() 
 import os
 from pathlib import Path
 
+import httpx
 import nbformat
 import pandas as pd
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)   # src/data/load_data tìm thư mục gốc từ thư mục đang chạy
+API_URL = os.environ.get("API_URL", "http://localhost:8000")
 SRC_NOTEBOOKS = ["data/load_data", "data/preprocessing", "features/feature_engineering",
                  "models/predict", "risk/segmentation", "risk/recommendations"]
 
@@ -37,6 +39,23 @@ def load_src():
     return ns
 
 
+def call_api(path, body=None, timeout=60):
+    """POST tới API; trả JSON, hoặc None kèm st.warning khi lỗi kết nối / timeout / mã khác 2xx (không ném exception)."""
+    try:
+        r = httpx.post(f"{API_URL}{path}", json=body, timeout=timeout)
+    except httpx.HTTPError as e:
+        st.warning(f"Không gọi được API ({API_URL}): {type(e).__name__}")
+        return None
+    if r.is_success:
+        return r.json()
+    try:
+        detail = r.json().get("detail", r.text)
+    except ValueError:
+        detail = r.text
+    st.warning(f"API trả lỗi {r.status_code}: {detail}")
+    return None
+
+
 @st.cache_data
 def load_test_customers():
     """Dữ liệu gốc của khách test (để điền sẵn form) + PD và nhãn thực tế."""
@@ -57,7 +76,7 @@ st.title("Dự đoán khả năng vỡ nợ thẻ tín dụng")
 st.caption(f"Mô hình {META['model']} · AUC test {META['test_metrics']['AUC']:.3f} · "
            f"can thiệp khi PD ≥ {META['decision']['threshold']:.2f} (giả định chi phí FN : FP = "
            f"{META['decision']['cost_ratio_fn_fp'][0]} : {META['decision']['cost_ratio_fn_fp'][1]})")
-tab_score, tab_overview = st.tabs(["Chấm điểm khách hàng", "Tổng quan mô hình"])
+tab_score, tab_overview, tab_ai = st.tabs(["Chấm điểm khách hàng", "Tổng quan mô hình", "Trợ lý AI"])
 
 with tab_score:
     raw_test, pred_test = load_test_customers()
@@ -118,6 +137,23 @@ with tab_score:
     right.dataframe(pd.DataFrame({"giá trị": features.iloc[0][top.index].astype(str), "SHAP": top.round(3),
                                   "tác động": ["↑ rủi ro" if v > 0 else "↓ rủi ro" for v in top]}))
 
+    if st.button("Giải thích bằng AI"):
+        with st.spinner("Đang chấm điểm và giải thích..."):
+            scored = call_api("/score", values)
+            res = call_api(f"/predictions/{scored['prediction_id']}/explain", timeout=180) if scored else None
+        if res:
+            e = res["explanation"]
+            st.caption(f"Nguồn: {res['source']}")
+            st.markdown(f"**Tóm tắt:** {e['summary']}")
+            for f in e["factors"]:
+                st.markdown(f"- **{f['group']}** ({f['direction']}): {f['evidence']}")
+            st.markdown(f"**Hành động đề xuất:** {e['recommended_action']}")
+            st.markdown(f"**Thư gửi khách:** {e['customer_message']}")
+            for c in e["caveats"]:
+                st.caption(c)
+            for p in res["problems"]:
+                st.warning(p)
+
 with tab_overview:
     reports, figures = S["REPORTS_DIR"], S["FIGURES_DIR"]
     t = META["test_metrics"]
@@ -138,3 +174,33 @@ with tab_overview:
         a, b = st.columns(2)
         a.image(str(figures / left_img))
         b.image(str(figures / right_img))
+
+with tab_ai:
+    st.subheader("Hỏi tài liệu")
+    question = st.text_input("Câu hỏi về chính sách / quy trình (ví dụ: chính sách cho hạng 3?)", max_chars=1000)
+    if st.button("Hỏi") and question.strip():
+        with st.spinner("Đang tra tài liệu..."):
+            res = call_api("/kb/ask", {"question": question}, timeout=180)
+        if res:
+            st.markdown(res["answer"])
+            for src in res["sources"]:
+                st.caption(f"[{src['n']}] {src['title']} ({src['source']}): {src['cited_text']}")
+
+    st.subheader("Agent")
+    chat = st.session_state.setdefault("chat", [])   # luôn xen kẽ user/assistant, bắt đầu bằng user
+    for turn in chat:
+        with st.chat_message(turn["role"]):
+            st.markdown(turn["content"])
+            if turn.get("tool_calls"):
+                with st.expander(f"Công cụ đã gọi ({len(turn['tool_calls'])})"):
+                    st.json(turn["tool_calls"])
+    if message := st.chat_input("Hỏi agent (ví dụ: khách 2 rủi ro thế nào, cần làm gì, theo tài liệu nào)", max_chars=2000):
+        with st.chat_message("user"):
+            st.markdown(message)
+        history = [{"role": t["role"], "content": t["content"][:8000]} for t in chat[-20:]]   # API giới hạn 20 lượt, 8000 ký tự
+        with st.spinner("Agent đang làm việc..."):
+            res = call_api("/agent/chat", {"message": message, "history": history}, timeout=180)
+        if res:   # chỉ lưu khi thành công để lịch sử luôn xen kẽ
+            chat += [{"role": "user", "content": message},
+                     {"role": "assistant", "content": res["answer"], "tool_calls": res["tool_calls"]}]
+            st.rerun()
