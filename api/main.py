@@ -14,6 +14,7 @@ from api.nbload import load_src  # noqa: E402
 S = load_src()
 CustomerInput, ScoreResult = S["CustomerInput"], S["ScoreResult"]
 engine = S["get_engine"]()   # DATABASE_URL đọc lúc nạp module
+llm_client = S["get_llm_client"]()   # None nếu LLM_DISABLED=1 hoặc thiếu credentials
 app = FastAPI(title="Credit risk scoring API")
 
 
@@ -50,3 +51,8 @@ def post_client_score(client_id: int):
 @app.get("/predictions/{prediction_id}")
 def get_prediction(prediction_id: int):
     return _or_404(S["get_prediction"], prediction_id)
+
+
+@app.post("/predictions/{prediction_id}/explain")
+def post_explain(prediction_id: int):
+    return _or_404(S["explain_prediction"], prediction_id, llm_client)
