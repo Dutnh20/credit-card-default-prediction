@@ -14,3 +14,4 @@ engine = S["get_engine"]()
 S["init_db"](engine)
 df = S["clean"](S["load_raw"]())
 print(S["load_clients"](engine, df, S["split_train_test"](df)))
+print(S["ingest"](engine))   # kho tri thức: {source: số đoạn}
