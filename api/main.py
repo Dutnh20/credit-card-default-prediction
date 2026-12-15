@@ -1,4 +1,5 @@
 """API chấm điểm PD. Chạy từ thư mục gốc: uvicorn api.main:app"""
+import logging
 import os
 import sys
 from pathlib import Path
@@ -20,10 +21,14 @@ engine = S["get_engine"]()   # DATABASE_URL đọc lúc nạp module
 reader_engine = S["get_engine"](S["READONLY_DATABASE_URL"])   # role chỉ đọc cho tool run_sql của agent
 llm_client = S["get_llm_client"]()   # None nếu LLM_DISABLED=1 hoặc thiếu credentials
 app = FastAPI(title="Credit risk scoring API")
+log = logging.getLogger(__name__)
 
 
 def llm_api_error(request, exc):
-    return JSONResponse(status_code=503, content={"detail": f"Gemini API đang lỗi, thử lại sau. ({type(exc).__name__})"})
+    log.warning("Gemini API lỗi: %s: %s", type(exc).__name__, exc)
+    # mã và trạng thái (vd 429 RESOURCE_EXHAUSTED, 400 INVALID_ARGUMENT) để phân biệt hết quota với key/model sai
+    info = " ".join(str(x) for x in (type(exc).__name__, getattr(exc, "code", None), getattr(exc, "status", None)) if x)
+    return JSONResponse(status_code=503, content={"detail": f"Gemini API đang lỗi, thử lại sau. ({info})"})
 
 
 for exc_cls in S["LLM_ERRORS"]:   # lỗi API Gemini và lỗi mạng
