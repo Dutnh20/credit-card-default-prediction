@@ -116,7 +116,7 @@ Không có credentials: giải thích rơi về mẫu có sẵn (`source = templ
 |---|---|
 | `GET /health` | Trạng thái và phiên bản mô hình |
 | `GET /clients/{id}` | Hồ sơ khách (không có giới tính, nhãn default) |
-| `POST /score` | Chấm điểm một hồ sơ 23 trường, lưu vào `predictions` |
+| `POST /score` | Chấm điểm một hồ sơ 22 trường, lưu vào `predictions` |
 | `POST /clients/{id}/score` | Chấm điểm khách đã có trong DB |
 | `GET /predictions/{id}` | Đọc một kết quả chấm điểm |
 | `POST /predictions/{id}/explain` | Giải thích bằng LLM (`llm` / `template` / `cached`) |

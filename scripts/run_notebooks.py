@@ -13,6 +13,9 @@ from nbclient.exceptions import CellExecutionError
 
 sys.stdout.reconfigure(errors="replace")   # console Windows cp1252 không in được tiếng Việt
 for pattern in sys.argv[1:]:
+    if not glob.glob(pattern):
+        print(f"FAIL không có notebook nào khớp: {pattern}")
+        sys.exit(1)
     for path in map(Path, sorted(glob.glob(pattern))):
         nb = nbformat.read(path, as_version=4)
         start = time.time()
