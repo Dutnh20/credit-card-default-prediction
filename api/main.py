@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)   # src/data/load_data tìm thư mục gốc từ thư mục đang chạy
 
-import anthropic  # noqa: E402
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
@@ -23,9 +22,12 @@ llm_client = S["get_llm_client"]()   # None nếu LLM_DISABLED=1 hoặc thiếu 
 app = FastAPI(title="Credit risk scoring API")
 
 
-@app.exception_handler(anthropic.APIError)
-def claude_api_error(request, exc):
-    return JSONResponse(status_code=503, content={"detail": f"Claude API đang lỗi, thử lại sau. ({type(exc).__name__})"})
+def llm_api_error(request, exc):
+    return JSONResponse(status_code=503, content={"detail": f"Gemini API đang lỗi, thử lại sau. ({type(exc).__name__})"})
+
+
+for exc_cls in S["LLM_ERRORS"]:   # lỗi API Gemini và lỗi mạng
+    app.add_exception_handler(exc_cls, llm_api_error)
 
 
 class AskInput(BaseModel):
@@ -90,5 +92,5 @@ def post_kb_ask(body: AskInput):
 @app.post("/agent/chat")
 def post_agent_chat(body: ChatInput):
     if llm_client is None:
-        raise HTTPException(503, detail="Agent cần Claude API (đặt ANTHROPIC_API_KEY).")
+        raise HTTPException(503, detail="Agent cần Gemini API (đặt GEMINI_API_KEY).")
     return S["run_agent"](engine, reader_engine, llm_client, body.message, [t.model_dump() for t in body.history])
