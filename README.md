@@ -83,10 +83,10 @@ Dịch vụ chấm điểm, giải thích bằng LLM, hỏi đáp tài liệu (R
 ```
 Streamlit :8501 ──HTTP──> FastAPI :8000 ──> Postgres + pgvector :5433
  (tab Trợ lý AI)            │   ├─ chấm điểm + SHAP (src/service)
-                            │   ├─ giải thích (src/llm)        ──> Claude API
-                            │   ├─ hỏi tài liệu (src/rag)      ──> Claude API + embedding
+                            │   ├─ giải thích (src/llm)        ──> Gemini API
+                            │   ├─ hỏi tài liệu (src/rag)      ──> Gemini API + embedding
                             │   └─ agent (src/agent): get_client, score_client, explain_prediction,
-                            │        search_knowledge, run_sql (role chỉ đọc)  ──> Claude API
+                            │        search_knowledge, run_sql (role chỉ đọc)  ──> Gemini API
                             └─ ghi bảng clients, predictions, kb_chunks
 ```
 
@@ -97,7 +97,7 @@ copy .env.example .env      # bắt buộc với bản clone mới; .env không 
 docker compose up -d --build
 ```
 
-Khóa Claude API đặt trong `.env` dòng `ANTHROPIC_API_KEY=`.
+Lấy key miễn phí: vào Google AI Studio (https://aistudio.google.com), bấm **Get API key**, rồi điền vào `.env` dòng `GEMINI_API_KEY=`. Đổi model bằng `GEMINI_MODEL` (mặc định `gemini-flash-latest`).
 
 **Chạy trên máy:**
 
@@ -108,9 +108,7 @@ uvicorn api.main:app --port 8000
 streamlit run dashboard/app.py
 ```
 
-Đăng nhập trước, hoặc đặt khóa API: `ant auth login   # hoặc set ANTHROPIC_API_KEY`.
-
-Không có credentials: giải thích rơi về mẫu có sẵn (`source = template`), hỏi tài liệu trả trích đoạn không qua LLM, agent trả 503.
+Không có `GEMINI_API_KEY` (hoặc `LLM_DISABLED=1`): giải thích rơi về mẫu có sẵn (`source = template`), hỏi tài liệu trả trích đoạn không qua LLM, agent trả 503.
 
 | Endpoint | Chức năng |
 |---|---|
@@ -126,15 +124,16 @@ Không có credentials: giải thích rơi về mẫu có sẵn (`source = templ
 **Kịch bản demo 3 bước** (dashboard http://localhost:8501):
 1. Tab *Chấm điểm khách hàng*, chọn khách 2, bấm **Giải thích bằng AI**.
 2. Tab *Trợ lý AI*, phần *Hỏi tài liệu*: "Chính sách cho khách hạng 3 là gì?".
-3. Cùng tab, phần *Agent*: "Khách 2 rủi ro thế nào, cần làm gì, theo tài liệu nào?". Mở expander để xem các công cụ agent đã gọi (cần Claude API).
+3. Cùng tab, phần *Agent*: "Khách 2 rủi ro thế nào, cần làm gì, theo tài liệu nào?". Mở expander để xem các công cụ agent đã gọi (cần Gemini API).
 
-**Dữ liệu gửi sang Claude API:** feature đã tính, PD, hạng và đóng góp SHAP theo nhóm; không có tên và không có giới tính. Agent không đọc cột `sex` (role chỉ đọc không có quyền).
+**Dữ liệu gửi sang Gemini API:** feature đã tính, PD, hạng và đóng góp SHAP theo nhóm; không có tên và không có giới tính. Agent không đọc cột `sex` (role chỉ đọc không có quyền). Điều khoản dữ liệu của gói không trả phí có thể khác gói trả phí (ví dụ dữ liệu có thể được dùng để cải thiện sản phẩm); đọc điều khoản của Google trước khi dùng với dữ liệu thật.
 
 **Chi phí và giới hạn:**
-- Mô hình mặc định `claude-opus-5-5` (đổi bằng `ANTHROPIC_MODEL`); mỗi lần giải thích, hỏi đáp hay lượt agent là một hoặc nhiều lần gọi trả phí.
+- Gói free của Gemini giới hạn số lần gọi mỗi phút và mỗi ngày theo từng project. Mỗi lượt agent có thể gọi tới 9 lần (tối đa 8 lần gọi tool), nên dễ gặp lỗi 429; khi đó API trả 503 "thử lại sau".
 - Agent dừng sau số bước tối đa cố định; lịch sử tối đa 20 lượt, mỗi lượt tối đa 8000 ký tự, câu hỏi tối đa 2000 ký tự.
-- Lỗi Claude API trả 503; dashboard hiện cảnh báo, hai tab cũ vẫn chạy khi API tắt.
+- Lỗi Gemini API (kể cả 429 do vượt giới hạn) trả 503; dashboard hiện cảnh báo, hai tab cũ vẫn chạy khi API tắt.
 - Chưa có xác thực; chỉ dùng cục bộ.
+- Bản dùng Claude API vẫn còn ở tag git `claude-version` (`git checkout claude-version`).
 
 ## Nguyên tắc
 
