@@ -9,6 +9,7 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-tran
 COPY src src
 COPY api api
 COPY dashboard dashboard
+COPY .streamlit .streamlit
 COPY knowledge knowledge
 COPY scripts scripts
 COPY tests tests
