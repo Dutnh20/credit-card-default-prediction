@@ -129,7 +129,7 @@ Không có `GEMINI_API_KEY` (hoặc `LLM_DISABLED=1`): giải thích rơi về m
 **Dữ liệu gửi sang Gemini API:** feature đã tính, PD, hạng và đóng góp SHAP theo nhóm; không có tên và không có giới tính. Agent không đọc cột `sex` (role chỉ đọc không có quyền). Điều khoản dữ liệu của gói không trả phí có thể khác gói trả phí (ví dụ dữ liệu có thể được dùng để cải thiện sản phẩm); đọc điều khoản của Google trước khi dùng với dữ liệu thật.
 
 **Chi phí và giới hạn:**
-- Gói free của Gemini giới hạn số lần gọi mỗi phút và mỗi ngày theo từng project. Mỗi lượt agent có thể gọi tới 9 lần (tối đa 8 lần gọi tool), nên dễ gặp lỗi 429; khi đó API trả 503 "thử lại sau" sau khi SDK đã tự thử lại tối đa 3 lần (có giãn cách) với lỗi 429/5xx. Mỗi request Gemini có timeout 120 giây.
+- Gói free của Gemini giới hạn số lần gọi mỗi phút và mỗi ngày theo từng project. Mỗi lượt agent gọi Gemini tối đa 8 lần, cộng 1 lần cho mỗi lần agent dùng `explain_prediction`, nên dễ gặp lỗi 429; khi đó API trả 503 "thử lại sau" sau khi SDK đã tự thử lại tối đa 3 lần (có giãn cách) với lỗi 429/5xx. Mỗi request Gemini có timeout 120 giây.
 - Gõ tiếng Việt không dấu được: `/kb/ask` nhờ Gemini thêm dấu trước khi tìm tài liệu (thêm 1 lần gọi, vì embedding chỉ khớp tốt với câu có dấu); agent tự viết câu tìm có dấu. Không có key thì câu không dấu thường không tìm thấy tài liệu.
 - Agent dừng sau số bước tối đa cố định; lịch sử tối đa 20 lượt, mỗi lượt tối đa 8000 ký tự, câu hỏi tối đa 2000 ký tự.
 - Lỗi Gemini API (kể cả 429 do vượt giới hạn) trả 503; dashboard hiện cảnh báo, hai tab cũ vẫn chạy khi API tắt.
