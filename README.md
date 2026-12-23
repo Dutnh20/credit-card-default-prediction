@@ -97,6 +97,8 @@ copy .env.example .env      # bắt buộc với bản clone mới; .env không 
 docker compose up -d --build
 ```
 
+`db`, `api` và `dashboard` tự chạy lại mỗi khi Docker khởi động. Muốn có ngay sau khi mở máy, bật *Start Docker Desktop when you sign in* trong Settings của Docker Desktop. Muốn tắt hẳn (ví dụ để nhường cổng 5433 cho dự án khác): `docker compose stop`; chạy lại bằng `docker compose up -d`.
+
 Lấy key miễn phí: vào Google AI Studio (https://aistudio.google.com), bấm **Get API key**, rồi điền vào `.env` dòng `GEMINI_API_KEY=`. Đổi model bằng `GEMINI_MODEL` (mặc định `gemini-3.5-flash-lite`; bản flash-lite chạy ổn trên gói free, các bản flash thường hay báo 503 khi đông người dùng).
 
 **Chạy trên máy:**

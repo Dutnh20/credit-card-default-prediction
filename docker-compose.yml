@@ -1,6 +1,7 @@
 services:
   db:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped   # tự chạy lại khi Docker khởi động; `docker compose stop` thì dừng hẳn
     environment:
       POSTGRES_USER: credit
       POSTGRES_PASSWORD: credit
@@ -31,6 +32,7 @@ services:
     build: .
     image: credit-app
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
     env_file: .env
     environment: *dburls
     ports:
@@ -43,6 +45,7 @@ services:
     build: .
     image: credit-app
     command: streamlit run dashboard/app.py --server.address 0.0.0.0 --server.port 8501
+    restart: unless-stopped
     environment:
       API_URL: http://api:8000
     ports:
