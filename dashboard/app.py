@@ -25,23 +25,10 @@ API_URL = os.environ.get("API_URL", "http://localhost:8000")
 SRC_NOTEBOOKS = ["data/load_data", "data/preprocessing", "features/feature_engineering",
                  "models/predict", "risk/segmentation", "risk/recommendations"]
 
-PAY_STATUS = {-2: "-2: không phát sinh chi tiêu", -1: "-1: trả đủ", 0: "0: trả tối thiểu (xoay vòng)",
-              **{k: f"{k}: trễ {k} tháng" for k in range(1, 9)}}
-PAY_CODE = {v: k for k, v in PAY_STATUS.items()}
 EDUCATION = {1: "Sau đại học", 2: "Đại học", 3: "Trung học", 4: "Khác", 5: "Không rõ (5)", 6: "Không rõ (6)", 0: "Không rõ (0)"}
 MARRIAGE = {1: "Đã kết hôn", 2: "Độc thân", 3: "Khác", 0: "Không rõ"}
 MONTHS = ["T9/2005", "T8/2005", "T7/2005", "T6/2005", "T5/2005", "T4/2005"]   # chỉ số 1..6 trong dữ liệu gốc
 RAW_PAY = ["PAY_0", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"]
-FEATURE_VI = {   # tên hiển thị cho cán bộ tín dụng
-    **{f"pay_{i}": f"Trạng thái trả nợ {m[:2]}" for i, m in enumerate(MONTHS, 1)},
-    **{f"pay_amt{i}": f"Số tiền trả {m[:2]}" for i, m in enumerate(MONTHS, 1)},
-    "avg_repayment_status": "Số tháng trễ trung bình", "delay_count": "Số kỳ trễ hạn", "max_repayment_status": "Lần trễ dài nhất (tháng)",
-    "consecutive_delay_count": "Số kỳ trễ liên tiếp gần nhất", "recent_delay_flag": "Đang trễ hạn kỳ T9",
-    "severe_delay_flag": "Từng trễ từ 3 tháng", "repayment_instability": "Số lần đổi giữa trả đúng và trễ",
-    "limit_bal": "Hạn mức", "n_revolving": "Số kỳ trả tối thiểu", "recent_payment_behavior": "Tỷ lệ trả sao kê gần nhất",
-    "payment_consistency": "Tỷ lệ tháng có trả tiền", "bill_to_limit_ratio": "Dư nợ trung bình / hạn mức",
-    "avg_payment": "Số tiền trả trung bình", "max_payment": "Số tiền trả lớn nhất", "payment_trend": "Xu hướng số tiền trả",
-    "payment_to_bill_ratio": "Tổng trả / tổng sao kê"}
 TIER_COLOR = {"1 - Thấp": "#2F7D6B", "2 - Theo dõi": "#C9A227", "3 - Cao": "#CF6A22", "4 - Rất cao": "#A8243A"}
 UP, DOWN = "#A8243A", "#2F7D6B"   # tăng / giảm rủi ro
 KB_EXAMPLES = ["Chính sách cho khách hạng 3 là gì?", "Chỉ số KS dùng để đo điều gì?", "Mô hình đạt AUC bao nhiêu?"]
@@ -58,6 +45,8 @@ h3 {font-size: 1.35rem !important;}
 .st-key-verdict [data-testid="stMetricValue"] {font-size: 3.5rem; font-weight: 700; line-height: 1.1; letter-spacing: -.03em;}
 .call {font-size: 1.6rem; font-weight: 700; line-height: 1.3;}
 .muted {color: #52646A;}
+.stTable tbody th p {white-space: nowrap !important;}   /* tên hạng, tên nhóm nằm trên một dòng */
+.st-key-tiers td:nth-last-child(-n+2) {min-width: 13rem;}   /* màn hình hẹp: cuộn ngang thay vì bóp cột chữ còn 3 ký tự */
 .ruler {position: relative; margin: 1rem 0 .75rem;}
 .ruler .bar {display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;}
 .ruler .bar i {height: 14px; display: block;}
@@ -118,14 +107,8 @@ def load_test_customers():
 
 
 def md(text):
-    """Chữ do AI viết đưa vào st.markdown: chặn "$" vì hai lần "NT$" sẽ thành công thức toán."""
-    return text.replace("$", r"\$")
-
-
-def vi_names(text):
-    """Đổi tên biến trong lời AI sang tên tiếng Việt: "delay_count=2" -> "Số kỳ trễ hạn: 2"."""
-    text = re.sub(rf"\b({'|'.join(FEATURE_VI)})\b\s*[=:]\s*", lambda m: FEATURE_VI[m[1]] + ": ", text)
-    return re.sub(rf"\b({'|'.join(FEATURE_VI)})\b", lambda m: FEATURE_VI[m[1]], text)
+    r"""Chữ do AI viết đưa vào st.markdown: "$" là tiền thì chặn (hai lần "NT$" sẽ thành công thức toán), công thức như $\ge 14\%$ thì giữ."""
+    return re.sub(r"(\$[^$\n]*\\[a-zA-Z%][^$\n]*\$)|\\?\$", lambda m: m[1] or r"\$", text)
 
 
 def signed_bars(values):
@@ -159,10 +142,10 @@ def show_explanation(res):
             st.caption("Gemini chưa trả lời được nên đây là bản giải thích theo mẫu.")
         left, right = st.columns([1.3, 1], gap="large")
         with left:
-            st.markdown(md(vi_names(e["summary"])))
+            st.markdown(md(e["summary"]))
             for f in e["factors"]:
                 arrow = ":red[▲ tăng rủi ro]" if f["direction"] == "tăng rủi ro" else ":green[▼ giảm rủi ro]"
-                st.markdown(f"- **{f['group']}** {arrow}  \n{md(vi_names(f['evidence']))}")
+                st.markdown(f"- **{f['group']}** {arrow}  \n{md(f['evidence'])}")
         with right:
             st.markdown(f"**Đề xuất cho cán bộ**  \n{md(e['recommended_action'])}")
             st.markdown("**Lời nhắn gửi khách**")
@@ -174,6 +157,8 @@ def show_explanation(res):
 
 st.set_page_config(page_title="Thẩm định rủi ro thẻ tín dụng", page_icon=":material/credit_score:", layout="wide")
 S = load_src()
+PAY_STATUS = S["PAY_STATUS"]
+PAY_CODE = {v: k for k, v in PAY_STATUS.items()}
 if not (S["BEST_MODEL_DIR"] / "model_metadata.json").exists():
     st.error("Chưa có models/best_model/. Hãy chạy notebooks 01 -> 12 trước.")
     st.stop()
@@ -261,7 +246,7 @@ with tab_score:
         st.markdown("**8 yếu tố ảnh hưởng nhiều nhất**")
         top = shap.iloc[0]
         top = top.reindex(top.abs().sort_values(ascending=False).index[:8])
-        st.altair_chart(signed_bars(top.rename({f: f"{FEATURE_VI.get(f, f)}: {round(float(features.iloc[0][f]), 2):,g}" for f in top.index})),
+        st.altair_chart(signed_bars(top.rename({f: f"{S['FEATURE_VI'].get(f, f)}: {round(float(features.iloc[0][f]), 2):,.10g}" for f in top.index})),
                         width="stretch")
         st.caption("Mô hình có tính học vấn và hôn nhân vào PD, nhưng quy định không cho nêu chúng làm lý do. Tuổi không được dùng.")
 
@@ -282,12 +267,13 @@ with tab_overview:
     st.markdown(f"Mô hình đang dùng: **{META['model']}**, huấn luyện trên {META['training_data']['n_train']:,} khách. "
                 f"Ngưỡng từ chối {THRESHOLD:.0%} dựa trên giả định bỏ sót một ca nợ xấu tốn gấp {FN / FP:g} lần từ chối nhầm.")
     t = META["test_metrics"]
-    for col, key in zip(st.columns(5), ["AUC", "Gini", "KS", "PR-AUC", "Brier"]):
-        col.metric(key, f"{t[key]:.3f}")
+    metrics = st.container(horizontal=True, gap="medium")   # tự xuống dòng khi màn hình hẹp
+    for key in ["AUC", "Gini", "KS", "PR-AUC", "Brier"]:
+        metrics.metric(key, f"{t[key]:.3f}", width=130)
     # st.table: bảng tĩnh, chữ dài tự xuống dòng nên không cột nào bị che
     st.subheader("Hạng rủi ro và hành động", anchor=False)
     tiers = S["action_table"](pd.read_csv(reports / "risk_analysis.csv", index_col="tier"))
-    st.table(pd.DataFrame({
+    st.container(key="tiers").table(pd.DataFrame({
         "Số khách": tiers["n"].map("{:,}".format), "Tỷ trọng": tiers["tỷ trọng khách"].map("{:.1%}".format),
         "PD trung bình": tiers["pd_mean"].map("{:.1%}".format), "Vỡ nợ thực tế": tiers["default_rate"].map("{:.1%}".format),
         "Phần ca vỡ nợ": tiers["% số ca default"].map("{:.1%}".format),
@@ -306,12 +292,13 @@ with tab_overview:
         "Tỷ lệ duyệt": fair["tỷ lệ duyệt"].map("{:.1%}".format), "Bắt đúng nợ xấu": fair["TPR (recall)"].map("{:.1%}".format),
         "Từ chối nhầm": fair["FPR"].map("{:.1%}".format)}).set_index("Nhóm"))
     st.subheader("Biểu đồ đánh giá", anchor=False)
-    for pair in [(("roc_pr_test.png", "ROC và Precision-Recall"), ("risk_tiers_test.png", "Tỷ trọng và tỷ lệ vỡ nợ theo hạng")),
-                 (("decile_test.png", "Tỷ lệ vỡ nợ theo 10 nhóm PD"), ("shap_top15.png", "15 yếu tố quan trọng nhất")),
-                 (("cost_curve.png", "Chi phí theo ngưỡng từ chối"), ("calibration_oof.png", "PD dự đoán so với thực tế"))]:
-        for col, (img, caption) in zip(st.columns(2, gap="large"), pair):
-            col.markdown(f"**{caption}**")
-            col.image(str(figures / img))
+    # tiêu đề nằm sẵn trong hình; hình hai khung chiếm cả hàng để chữ đọc được
+    for row in [{"roc_pr_test.png": "Đường cong ROC và Precision-Recall của 4 mô hình"},
+                {"risk_tiers_test.png": "Tỷ trọng khách và tỷ lệ vỡ nợ theo hạng"},
+                {"decile_test.png": "Tỷ lệ vỡ nợ và PD dự đoán theo 10 nhóm PD", "cost_curve.png": "Chi phí theo ngưỡng từ chối"},
+                {"shap_top15.png": "15 yếu tố ảnh hưởng nhiều nhất", "calibration_oof.png": "PD dự đoán so với tỷ lệ vỡ nợ thực tế"}]:
+        for col, (img, alt_text) in zip(st.columns(len(row), gap="large"), row.items()):
+            col.image(str(figures / img), width="stretch", alt=alt_text)
 
 with tab_ai:
     agent_col, kb_col = st.columns([1.35, 1], gap="large")
@@ -334,7 +321,7 @@ with tab_ai:
                         with st.expander(f"Công cụ đã gọi ({len(turn['tool_calls'])})"):
                             st.code("\n".join(f"{c['name']}({', '.join(f'{a}={v}' for a, v in c['input'].items())})"
                                               for c in turn["tool_calls"]), language="python", wrap_lines=True)
-        message = st.chat_input("Hỏi về khách hàng, chính sách hoặc số liệu", max_chars=2000)
+        message = st.chat_input("Nhập câu hỏi cho agent", max_chars=2000)
         message = message or (clicked[0] if clicked else None)
         if message and message.strip():
             with box:
