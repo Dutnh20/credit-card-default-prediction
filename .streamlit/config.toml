@@ -1,12 +1,16 @@
 [theme]
 base = "light"
-primaryColor = "#4f46e5"
-backgroundColor = "#f8fafc"
-secondaryBackgroundColor = "#eef2ff"
-textColor = "#0f172a"
-borderColor = "#e2e8f0"
-baseRadius = "medium"
-font = "sans serif"
+primaryColor = "#0F4C5C"
+backgroundColor = "#F3F6F7"
+secondaryBackgroundColor = "#E4EBED"
+textColor = "#17252A"
+borderColor = "#D5DDE0"
+redColor = "#A8243A"
+greenColor = "#2F7D6B"
+blueBackgroundColor = "#E4EBED"
+blueTextColor = "#17252A"
+baseRadius = "small"
+font = "'Be Vietnam Pro':https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap, sans-serif"
 
 [browser]
 gatherUsageStats = false

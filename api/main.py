@@ -3,15 +3,15 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)   # src/data/load_data tìm thư mục gốc từ thư mục đang chạy
 
-from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi import FastAPI, HTTPException, Path as PathParam  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
-from pydantic import BaseModel, Field  # noqa: E402
+from pydantic import BaseModel, Field, StringConstraints  # noqa: E402
 
 from api.nbload import load_src  # noqa: E402
 
@@ -35,8 +35,11 @@ for exc_cls in S["LLM_ERRORS"]:   # lỗi API Gemini và lỗi mạng
     app.add_exception_handler(exc_cls, llm_api_error)
 
 
+DbId = Annotated[int, PathParam(ge=1, le=2**31 - 1)]   # cột INTEGER của Postgres; lớn hơn thì DB báo lỗi (500)
+
+
 class AskInput(BaseModel):
-    question: str = Field(min_length=1, max_length=1000)
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
 class Turn(BaseModel):
@@ -45,7 +48,7 @@ class Turn(BaseModel):
 
 
 class ChatInput(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     history: list[Turn] = Field(default_factory=list, max_length=20)
 
 
@@ -62,7 +65,7 @@ def health():
 
 
 @app.get("/clients/{client_id}")
-def get_client(client_id: int):
+def get_client(client_id: DbId):
     df = S["read_clients"](engine, [client_id])
     if df.empty:
         raise HTTPException(404, f"Không có khách hàng {client_id}")
@@ -75,17 +78,17 @@ def post_score(data: CustomerInput):
 
 
 @app.post("/clients/{client_id}/score", response_model=ScoreResult)
-def post_client_score(client_id: int):
+def post_client_score(client_id: DbId):
     return _or_404(S["score_client"], client_id)
 
 
 @app.get("/predictions/{prediction_id}")
-def get_prediction(prediction_id: int):
+def get_prediction(prediction_id: DbId):
     return _or_404(S["get_prediction"], prediction_id)
 
 
 @app.post("/predictions/{prediction_id}/explain")
-def post_explain(prediction_id: int):
+def post_explain(prediction_id: DbId):
     return _or_404(S["explain_prediction"], prediction_id, llm_client)
 
 
