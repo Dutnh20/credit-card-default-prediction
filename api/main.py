@@ -1,4 +1,5 @@
 """API chấm điểm PD. Chạy từ thư mục gốc: uvicorn api.main:app"""
+import json
 import logging
 import os
 import sys
@@ -10,7 +11,9 @@ sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)   # src/data/load_data tìm thư mục gốc từ thư mục đang chạy
 
 from fastapi import FastAPI, HTTPException, Path as PathParam  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.encoders import jsonable_encoder  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.responses import JSONResponse, Response  # noqa: E402
 from pydantic import BaseModel, Field, StringConstraints  # noqa: E402
 
 from api.nbload import load_src  # noqa: E402
@@ -33,6 +36,13 @@ def llm_api_error(request, exc):
 
 for exc_cls in S["LLM_ERRORS"]:   # lỗi API Gemini và lỗi mạng
     app.add_exception_handler(exc_cls, llm_api_error)
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_input(request, exc):
+    # mặc định FastAPI chép dữ liệu sai vào lỗi 422; surrogate lẻ hay NaN trong đó không ghi ra JSON được nên thành 500
+    errors = [{k: v for k, v in e.items() if k != "input"} for e in exc.errors()]
+    return Response(json.dumps({"detail": jsonable_encoder(errors)}), status_code=422, media_type="application/json")
 
 
 DbId = Annotated[int, PathParam(ge=1, le=2**31 - 1)]   # cột INTEGER của Postgres; lớn hơn thì DB báo lỗi (500)
